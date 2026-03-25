@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 이수 덕후 모의고사 [신뢰영역]</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 커스텀 스크롤바 디자인 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+        
+        /* OMR 라디오 버튼 디자인 */
+        input[type="radio"] { display: none; }
+        input[type="radio"]:checked + label {
+            background-color: #3b82f6; 
+            color: white;
+            border-color: #3b82f6;
+        }
+
+        /* ★ 전 문항 이미지 선명도 및 반응형 최적화 ★ */
+        img {
+            max-width: 100%; 
+            height: auto;    
+            display: block;
+            margin: 0 auto;  
+            image-rendering: -webkit-optimize-contrast; 
+            image-rendering: crisp-edges;
+            transform: translateZ(0); 
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans antialiased h-screen flex flex-col overflow-hidden">
+
+    <!-- 초기 시스템 로딩 오버레이 (오류 해결을 위해 추가됨) -->
+    <div id="system-loading" class="fixed inset-0 bg-white z-[200] flex flex-col items-center justify-center">
+        <div class="loader mb-4"></div>
+        <p class="text-gray-800 font-bold text-lg">시스템을 준비하고 있습니다...</p>
+    </div>
+
+    <!-- 제출 중 로딩 오버레이 -->
+    <div id="submit-loading" class="fixed inset-0 bg-white bg-opacity-95 z-[100] flex flex-col items-center justify-center hidden">
+        <div class="loader mb-4"></div>
+        <p class="text-gray-800 font-bold text-lg">답안을 제출하고 있습니다...</p>
+        <p class="text-gray-500 text-sm mt-2">잠시만 기다려 주세요.</p>
+    </div>
+
+    <!-- 1. 학습자용 화면 -->
+    <div id="view-student" class="flex-1 flex flex-col overflow-hidden hidden">
+        
+        <!-- 상단 고정 헤더 -->
+        <header class="bg-white shadow-md border-b border-gray-200 px-4 md:px-6 py-4 flex justify-between items-center shrink-0 z-50 sticky top-0">
+            <div>
+                <h1 class="text-lg md:text-xl font-bold text-gray-900 leading-tight">2026 이수 덕후 모의고사</h1>
+                <p class="text-xs text-gray-500 mt-1 font-medium italic">신뢰영역 | 총 10문항 | 배점 100점</p>
+            </div>
+            <div class="flex items-center gap-2 md:gap-4">
+                <div class="flex items-center gap-2 bg-gray-100 px-3 py-1.5 rounded-full border border-gray-200 shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span id="timer" class="font-mono text-base md:text-lg font-bold text-gray-800">20:00</span>
+                </div>
+                <button id="btn-submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm md:text-base font-black py-2 px-5 md:px-8 rounded-xl shadow-lg transition duration-200 transform active:scale-95">
+                    제출하기
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+            <!-- 왼쪽 영역: 문제지 뷰어 -->
+            <section class="w-full md:w-2/3 h-full overflow-y-auto bg-gray-200 p-4 md:p-8 flex flex-col items-center gap-8 pb-32">
+                
+                <!-- 표지 및 인적사항 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl overflow-hidden border-t-8 border-blue-600 shrink-0">
+                    <div class="p-10 text-center border-b border-gray-100 bg-white">
+                        <span class="inline-block py-1.5 px-4 rounded-full bg-blue-100 text-blue-800 text-xs font-black mb-4 tracking-widest uppercase">1교시</span>
+                        <h2 class="text-3xl md:text-4xl font-black text-gray-900 mb-2 break-keep">2026학년도 이수 덕후 모의고사</h2>
+                        <h3 class="text-xl md:text-2xl text-blue-600 font-bold italic tracking-tight">신뢰영역</h3>
+                    </div>
+                    <div class="p-8 md:p-12 bg-gray-50">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div class="flex flex-col gap-2">
+                                <label class="text-xs font-black text-gray-500 uppercase tracking-widest text-blue-600">계열사 *</label>
+                                <input type="text" id="affiliate" placeholder="예: 이수화학" class="px-5 py-4 rounded-2xl border-2 border-gray-200 focus:border-blue-500 outline-none w-full bg-white transition-all shadow-sm">
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <label class="text-xs font-black text-gray-500 uppercase tracking-widest text-blue-600">팀명 *</label>
+                                <input type="text" id="department" placeholder="예: EX팀" class="px-5 py-4 rounded-2xl border-2 border-gray-200 focus:border-blue-500 outline-none w-full bg-white transition-all shadow-sm">
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <label class="text-xs font-black text-gray-500 uppercase tracking-widest text-blue-600">직급 *</label>
+                                <input type="text" id="rank" placeholder="예: 책임" class="px-5 py-4 rounded-2xl border-2 border-gray-200 focus:border-blue-500 outline-none w-full bg-white transition-all shadow-sm">
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <label class="text-xs font-black text-gray-500 uppercase tracking-widest text-blue-600">이름 *</label>
+                                <input type="text" id="username" placeholder="홍길동" class="px-5 py-4 rounded-2xl border-2 border-gray-200 focus:border-blue-500 outline-none w-full bg-white transition-all shadow-sm">
+                            </div>
+                            <div class="flex flex-col gap-2 sm:col-span-2">
+                                <label class="text-xs font-black text-gray-500 uppercase tracking-widest text-blue-600">휴대폰번호 *</label>
+                                <input type="text" id="phone" placeholder="010-1234-5678" class="px-5 py-4 rounded-2xl border-2 border-gray-200 focus:border-blue-500 outline-none w-full bg-white transition-all shadow-sm">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Q1 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">01.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">다음 이모지가 의미하는 행동은?</h4>
+                    </div>
+                    <div class="bg-blue-50 border-2 border-blue-100 rounded-3xl p-10 mb-10 text-center text-4xl md:text-6xl select-none shadow-inner">🔍 + 📄 + 📢</div>
+                    <ul class="space-y-4">
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="1" data-o="1">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">1</span>
+                            <span class="text-lg font-bold text-gray-700">숨기고 공유</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="1" data-o="2">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">2</span>
+                            <span class="text-lg font-bold text-gray-700">좋은 것만 공유</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="1" data-o="3">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">3</span>
+                            <span class="text-lg font-bold text-gray-700">감으로 공유</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="1" data-o="4">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">4</span>
+                            <span class="text-lg font-bold text-gray-700">확인된 사실만 공유</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Q2 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">02.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">회의 중 사실과 다른 정보가 공유될 때 당신의 행동은?</h4>
+                    </div>
+                    <div class="bg-gray-100 rounded-3xl overflow-hidden mb-10 p-3 flex justify-center border-2 border-gray-200 shadow-inner">
+                        <img src="https://i.ibb.co/1fjdynYv/2.png" alt="사실과 다른 정보" class="w-full h-auto rounded-2xl">
+                    </div>
+                    <ul class="space-y-4">
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="2" data-o="1">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">1</span>
+                            <span class="text-lg font-bold text-gray-700">조용히 넘긴다</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="2" data-o="2">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">2</span>
+                            <span class="text-lg font-bold text-gray-700">회의 끝나고 혼자 고민한다</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="2" data-o="3">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">3</span>
+                            <span class="text-lg font-bold text-gray-700">근거를 확인하고 사실을 바로 잡는다</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="2" data-o="4">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">4</span>
+                            <span class="text-lg font-bold text-gray-700">"그럴 수도 있죠~" 하고 흐린다</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Q3 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">03.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">다음 중 '투명한 소통'을 가장 잘 실천한 사람은?</h4>
+                    </div>
+                    <ul class="space-y-4">
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="3" data-o="1">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">1</span>
+                            <span class="text-lg font-bold text-gray-700">"일단 좋은 얘기만 공유하겠습니다 ^^"</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="3" data-o="2">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">2</span>
+                            <span class="text-lg font-bold text-gray-700">"이건 좀 애매하긴 한데... 그냥 넘어가죠"</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="3" data-o="3">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">3</span>
+                            <span class="text-lg font-bold text-gray-700">"확인된 내용은 이거고, 이 부분은 추가 확인 중입니다"</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="3" data-o="4">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">4</span>
+                            <span class="text-lg font-bold text-gray-700">"문제 될 것 같아서 말 안 했어요"</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Q4 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">04.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">다음 중 '책임감 있는 업무 스타일'을 고르시오.</h4>
+                    </div>
+                    <ul class="space-y-4">
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="4" data-o="1">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">1</span>
+                            <span class="text-lg font-bold text-gray-700">시작은 창대하나 끝은 흐지부지</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="4" data-o="2">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">2</span>
+                            <span class="text-lg font-bold text-gray-700">"여기까지가 제 역할입니다^^"</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="4" data-o="3">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">3</span>
+                            <span class="text-lg font-bold text-gray-700 font-bold">결과 나올 때까지 계속 챙긴다</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="4" data-o="4">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">4</span>
+                            <span class="text-lg font-bold text-gray-700">일단 던지고 본다</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Q5 (그리드 반응형) -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">05.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">다음 웹툰 상황을 가장 잘 설명한 것은?</h4>
+                    </div>
+                    <ul class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <li class="question-option flex flex-col gap-4 cursor-pointer hover:bg-blue-50 p-4 rounded-3xl border-2 border-transparent transition-all bg-gray-50 shadow-sm" data-q="5" data-o="1">
+                            <img src="https://i.ibb.co/9HshCJhp/5-1.png" class="w-full h-auto rounded-2xl shadow-sm" alt="보기1">
+                            <div class="flex items-center gap-3 px-2">
+                                <span class="option-number w-8 h-8 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 text-sm">1</span> 
+                                <span class="text-base font-bold text-gray-700">"끝났다 퇴근!"</span>
+                            </div>
+                        </li>
+                        <li class="question-option flex flex-col gap-4 cursor-pointer hover:bg-blue-50 p-4 rounded-3xl border-2 border-transparent transition-all bg-gray-50 shadow-sm" data-q="5" data-o="2">
+                            <img src="https://i.ibb.co/wF0KF7yd/5-2.png" class="w-full h-auto rounded-2xl shadow-sm" alt="보기2">
+                            <div class="flex items-center gap-3 px-2">
+                                <span class="option-number w-8 h-8 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 text-sm">2</span> 
+                                <span class="text-base font-bold text-gray-700">결과만 공유하고 잊는다</span>
+                            </div>
+                        </li>
+                        <li class="question-option flex flex-col gap-4 cursor-pointer hover:bg-blue-50 p-4 rounded-3xl border-2 border-transparent transition-all bg-gray-50 shadow-sm" data-q="5" data-o="3">
+                            <img src="https://i.ibb.co/Lh5FgdDC/5-3.png" class="w-full h-auto rounded-2xl shadow-sm" alt="보기3">
+                            <div class="flex items-center gap-3 px-2">
+                                <span class="option-number w-8 h-8 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 text-sm">3</span> 
+                                <span class="text-base font-bold text-gray-700">결과 공유 이후 영향까지 확인</span>
+                            </div>
+                        </li>
+                        <li class="question-option flex flex-col gap-4 cursor-pointer hover:bg-blue-50 p-4 rounded-3xl border-2 border-transparent transition-all bg-gray-50 shadow-sm" data-q="5" data-o="4">
+                            <img src="https://i.ibb.co/gMmx7Zhj/5-4.png" class="w-full h-auto rounded-2xl shadow-sm" alt="보기4">
+                            <div class="flex items-center gap-3 px-2">
+                                <span class="option-number w-8 h-8 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 text-sm">4</span> 
+                                <span class="text-base font-bold text-gray-700">아무도 안 물어보면 가만히 있는다</span>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Q6 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">06.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">다음 포스터가 강조하는 업무 태도로 알맞은 것은?</h4>
+                    </div>
+                    <div class="mb-10 flex justify-center p-2 bg-gray-50 rounded-3xl border-2 border-gray-200 shadow-sm">
+                        <img src="https://i.ibb.co/XZPpj4fy/Chat-GPT-Image-2026-3-18-07-03-54.png" alt="포스터" class="max-w-xs md:max-w-sm w-full h-auto rounded-xl shadow-lg">
+                    </div>
+                    <ul class="space-y-4">
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="6" data-o="1">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">1</span>
+                            <span class="text-lg font-bold text-gray-700">오프닝</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="6" data-o="2">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">2</span>
+                            <span class="text-lg font-bold text-gray-700">중간 점검</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="6" data-o="3">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">3</span>
+                            <span class="text-lg font-bold text-gray-700 font-black">엔딩</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="6" data-o="4">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">4</span>
+                            <span class="text-lg font-bold text-gray-700">쿠키 영상</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Q7 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">07.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">다음 중 '상대 의견 존중'을 가장 잘 실천한 행동은?</h4>
+                    </div>
+                    <ul class="space-y-4">
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="7" data-o="1">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">1</span>
+                            <span class="text-lg font-bold text-gray-700">"그건 아닌 것 같은데요" (즉시 반박)</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="7" data-o="2">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">2</span>
+                            <span class="text-lg font-bold text-gray-700 font-black">"왜 그렇게 생각하셨어요?" (이해하려고 질문)</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="7" data-o="3">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">3</span>
+                            <span class="text-lg font-bold text-gray-700">"일단 제 얘기부터 들어보세요"</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="7" data-o="4">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">4</span>
+                            <span class="text-lg font-bold text-gray-700">속으로만 듣고 무시한다</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Q8 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">08.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">그림 속 직원의 태도에서 부족한 덕목은?</h4>
+                    </div>
+                    <div class="mb-10 p-3 bg-gray-50 rounded-3xl border-2 border-gray-200 shadow-sm">
+                        <img src="https://i.ibb.co/1tXXKCH0/Chat-GPT-Image-2026-3-18-07-10-01.png" alt="태도 이미지" class="w-full max-w-md h-auto rounded-lg mx-auto shadow-md">
+                    </div>
+                    <ul class="space-y-4">
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="8" data-o="1">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">1</span>
+                            <span class="text-lg font-bold text-gray-700">틀렸네...</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="8" data-o="2">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">2</span>
+                            <span class="text-lg font-bold text-gray-700">언제 끝나지...</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="8" data-o="3">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">3</span>
+                            <span class="text-lg font-bold text-gray-700 font-black">아 또 시작이네...</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="8" data-o="4">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">4</span>
+                            <span class="text-lg font-bold text-gray-700 font-black">새로운 관점일 수도 있겠는데?</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Q9 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">09.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">그림과 초성을 보고 알맞는 단어를 고르시오.</h4>
+                    </div>
+                    <div class="mb-10 p-3 bg-gray-50 rounded-3xl border-2 border-gray-200 shadow-sm">
+                        <img src="https://i.ibb.co/XkfGbFBN/Chat-GPT-Image-2026-3-18-07-15-07.png" alt="초성 퀴즈" class="w-full max-w-md h-auto rounded-lg mx-auto shadow-md">
+                    </div>
+                    <ul class="space-y-4">
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="9" data-o="1">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">1</span>
+                            <span class="text-lg font-bold text-gray-700 font-black">존중부족</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="9" data-o="2">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">2</span>
+                            <span class="text-lg font-bold text-gray-700">정장부족</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="9" data-o="3">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">3</span>
+                            <span class="text-lg font-bold text-gray-700">존중부자</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="9" data-o="4">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">4</span>
+                            <span class="text-lg font-bold text-gray-700">자주보자</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Q10 -->
+                <div class="w-full max-w-3xl bg-white shadow-xl rounded-3xl p-8 md:p-12 shrink-0 border border-gray-100">
+                    <div class="flex items-start gap-4 mb-8">
+                        <span class="text-3xl font-black text-blue-600">10.</span>
+                        <h4 class="text-xl md:text-2xl font-black text-gray-900 leading-snug">다음 중 '신뢰 풀세트'를 고르시오.</h4>
+                    </div>
+                    <div class="mb-10 flex justify-center p-2 bg-white rounded-3xl border-2 border-gray-200 shadow-lg">
+                        <img src="https://i.ibb.co/S4TDVYYV/Chat-GPT-Image-2026-3-18-07-12-15.png" alt="신뢰 풀세트" class="w-full max-w-lg h-auto rounded-lg mx-auto">
+                    </div>
+                    <ul class="space-y-4">
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="10" data-o="1">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">1</span>
+                            <span class="text-lg font-bold text-gray-700">좋은 말만 공유 + 적당히 마무리 + 내 의견 강조</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="10" data-o="2">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">2</span>
+                            <span class="text-lg font-bold text-gray-700 font-black">사실 공유 + 끝까지 책임 + 상대 의견 존중</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="10" data-o="3">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">3</span>
+                            <span class="text-lg font-bold text-gray-700">빠른 실행 + 결과 생략 + 의견 무시</span>
+                        </li>
+                        <li class="question-option flex items-center gap-4 cursor-pointer hover:bg-blue-50 p-5 rounded-2xl border-2 border-transparent transition-all group" data-q="10" data-o="4">
+                            <span class="option-number w-10 h-10 flex items-center justify-center rounded-full border-2 border-gray-300 font-bold text-gray-400 group-hover:border-blue-300 transition-colors">4</span>
+                            <span class="text-lg font-bold text-gray-700">혼자 잘하면 된다</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- 하단 여백 -->
+                <div class="py-20 text-center text-gray-300 font-bold tracking-tighter select-none uppercase">
+                    Trust Area Exam Completed
+                </div>
+
+            </section>
+
+            <!-- 오른쪽 영역: OMR 답안지 -->
+            <section class="hidden md:flex w-1/3 h-full bg-white border-l border-gray-200 overflow-y-auto flex flex-col pb-20 shadow-inner">
+                <div class="p-6 border-b border-gray-100 bg-gray-50 sticky top-0 z-10 font-black text-gray-800 flex items-center gap-2 uppercase tracking-tighter">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                    OMR답안지
+                </div>
+                <div id="omr-container" class="p-6 space-y-4"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 결과 모달 -->
+    <div id="result-modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center hidden z-[110] p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-[40px] shadow-2xl p-10 max-w-xs w-full text-center border-t-8 border-blue-600">
+            <h3 class="text-xl font-black text-gray-900 mb-2 uppercase">Score</h3>
+            <div class="text-6xl font-black text-blue-600 my-8" id="final-score">0점</div>
+            <button id="btn-modal-close" class="w-full bg-blue-600 text-white font-black py-5 rounded-3xl shadow-xl hover:bg-blue-700 transition duration-200">확인</button>
+        </div>
+    </div>
+
+    <!-- 엔딩 메시지 모달 -->
+    <div id="ending-modal" class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center hidden z-[120] p-4 backdrop-blur-md">
+        <div class="bg-white rounded-[40px] shadow-2xl p-10 max-w-sm w-full text-center transform transition-all scale-95 opacity-0 duration-300">
+            <div id="ending-modal-content">
+                <div class="text-7xl mb-6">🎉</div>
+                <h3 class="text-2xl font-black text-gray-900 mb-4">고생하셨습니다!</h3>
+                <p class="text-lg text-gray-600 font-bold mb-10 leading-relaxed">
+                    2교시 <span class="text-blue-600 font-black">'도전'</span> 모의고사도<br>기대해 주세요!
+                </p>
+                <button id="btn-ending-reload" class="w-full bg-gray-900 text-white font-black py-5 rounded-3xl hover:bg-black transition duration-200">처음으로 돌아가기</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 1. 시스템 설정
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx6_wt4UOH7InB0R7ROwAXyprqpWVopkeryR0poZw_wSvFie_xB1T-Gw9_guoZN5WYmOA/exec";
+        const totalQuestions = 10;
+        const correctAnswers = { 1: 4, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 2, 8: 4, 9: 1, 10: 2 };
+        let userAnswers = {}; 
+        let isSubmitted = false;
+        let timerInterval;
+
+        // 2. OMR 카드 동적 생성
+        const omr = document.getElementById('omr-container');
+        for (let i = 1; i <= totalQuestions; i++) {
+            const div = document.createElement('div');
+            div.className = 'flex items-center gap-4';
+            div.innerHTML = `<span class="text-xs font-black text-gray-400 w-5">${i < 10 ? '0'+i : i}</span><div class="flex gap-2 flex-1 justify-between">` + 
+                [1,2,3,4].map(n => `<input type="radio" name="omr${i}" id="omr${i}_${n}" value="${n}" class="hidden"><label for="omr${i}_${n}" class="w-9 h-9 flex items-center justify-center rounded-full border-2 border-gray-200 text-sm font-black cursor-pointer transition-all hover:border-blue-300">${n}</label>`).join('') + `</div>`;
+            omr.appendChild(div);
+        }
+
+        // 3. 양방향 인터랙션 함수
+        window.updateSelection = function(q, o, syncOmr) {
+            userAnswers[q] = parseInt(o);
+            if (syncOmr) {
+                const radio = document.getElementById(`omr${q}_${o}`);
+                if(radio) radio.checked = true;
+            }
+            document.querySelectorAll(`.question-option[data-q="${q}"]`).forEach(el => {
+                const num = el.querySelector('.option-number');
+                if (el.getAttribute('data-o') === String(o)) {
+                    el.classList.add('border-blue-500', 'bg-blue-50');
+                    if(num) num.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+                } else {
+                    el.classList.remove('border-blue-500', 'bg-blue-50');
+                    if(num) num.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+                }
+            });
+        };
+
+        document.querySelectorAll('.question-option').forEach(el => {
+            el.addEventListener('click', () => {
+                if (isSubmitted) return;
+                updateSelection(el.dataset.q, el.dataset.o, true);
+            });
+        });
+
+        // 4. 타이머 기능
+        let timeLeft = 1200;
+        const timerElement = document.getElementById('timer');
+        timerInterval = setInterval(() => {
+            if (isSubmitted) return;
+            timeLeft--;
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            timerElement.innerText = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+            if(timeLeft <= 0) processSubmit();
+        }, 1000);
+
+        // 5. 제출 로직
+        window.processSubmit = async function() {
+            if (isSubmitted) return;
+            isSubmitted = true;
+            clearInterval(timerInterval);
+            document.getElementById('submit-loading').classList.remove('hidden');
+
+            let score = 0;
+            for (let i = 1; i <= totalQuestions; i++) {
+                if(userAnswers[i] === correctAnswers[i]) score += 10;
+            }
+
+            try {
+                const fd = new FormData();
+                fd.append("affiliate", document.getElementById('affiliate').value || "미입력");
+                fd.append("department", document.getElementById('department').value || "미입력");
+                fd.append("rank", document.getElementById('rank').value || "미입력");
+                fd.append("username", document.getElementById('username').value || "미입력");
+                fd.append("phone", document.getElementById('phone').value || "미입력");
+                fd.append("score", score);
+
+                await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: fd });
+                
+                document.getElementById('submit-loading').classList.add('hidden');
+                document.getElementById('final-score').innerText = `${score}점`;
+                document.getElementById('result-modal').classList.remove('hidden');
+            } catch(e) {
+                console.error("전송 에러:", e);
+                document.getElementById('submit-loading').classList.add('hidden');
+                isSubmitted = false;
+            }
+        };
+
+        document.getElementById('btn-submit').addEventListener('click', () => {
+            if (isSubmitted) return;
+            const reqs = ['affiliate', 'department', 'rank', 'username', 'phone'];
+            for(let id of reqs) {
+                if(!document.getElementById(id).value.trim()) {
+                    alert("필수 인적사항을 모두 입력해 주세요.");
+                    document.getElementById(id).focus();
+                    return;
+                }
+            }
+            const answeredCount = Object.keys(userAnswers).length;
+            if (answeredCount < totalQuestions) {
+                if(!confirm(`아직 풀지 않은 문제가 ${totalQuestions - answeredCount}개 있습니다. 이대로 제출하시겠습니까?`)) return;
+            } else {
+                if(!confirm("시험 답안을 최종 제출하시겠습니까?")) return;
+            }
+            processSubmit();
+        });
+
+        window.showEndingModal = function() {
+            document.getElementById('result-modal').classList.add('hidden');
+            const em = document.getElementById('ending-modal');
+            const ec = document.querySelector('#ending-modal > div');
+            em.classList.remove('hidden');
+            setTimeout(() => {
+                ec.classList.remove('scale-95', 'opacity-0');
+                ec.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        };
+        
+        document.getElementById('btn-modal-close').addEventListener('click', window.showEndingModal);
+        document.getElementById('btn-ending-reload').addEventListener('click', () => window.location.reload());
+
+        // 초기화 및 오류 해결 (system-loading 요소가 존재하므로 안전하게 접근 가능)
+        document.addEventListener('DOMContentLoaded', () => {
+            const systemLoader = document.getElementById('system-loading');
+            const viewStudent = document.getElementById('view-student');
+            
+            if (systemLoader) systemLoader.classList.add('hidden');
+            if (viewStudent) viewStudent.classList.remove('hidden');
+        });
+    </script>
+</body>
+</html>
